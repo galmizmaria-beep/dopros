@@ -1,0 +1,35 @@
+<div id="workshop" class="workshop">
+  <header class="studio-top">
+    <div class="brand"><div class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 16h6l4-9 5 18 4-9h7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>Детектор лжи</strong><small>СТУДИЯ УЧЕБНЫХ ИГР</small></div></div>
+    <div class="history-buttons"><button id="undoBtn" class="btn icon" title="Отменить">↶</button><button id="redoBtn" class="btn icon" title="Повторить">↷</button></div>
+    <div id="saveStatus" class="save-status" role="status">● Черновик</div>
+    <div class="toolbar"><button class="btn" id="newBtn">＋ Новый</button><button class="btn" id="loadBtn">↑ Загрузить</button><button class="btn" id="saveBtn">↓ JSON</button><button class="btn" id="downloadBtn">↓ HTML</button><button class="btn" id="optimizeBtn">✧ Облегчить код</button><button class="btn primary" id="copyBtn">&lt;/&gt; Для Genially</button></div>
+    <input id="loadInput" type="file" accept=".json,application/json" hidden>
+  </header>
+  <main class="studio-main">
+    <aside class="nav" aria-label="Разделы редактора">
+      <div class="nav-caption">ДЕЛО</div>
+      <button data-tab="project" class="nav-btn active"><span>◇</span>Проект</button>
+      <button data-tab="questions" class="nav-btn"><span>▤</span>Задания</button>
+      <button data-tab="suspects" class="nav-btn"><span>♙</span>Герои</button>
+      <button data-tab="rules" class="nav-btn"><span>⚑</span>Правила</button>
+      <div class="nav-caption">ДИЗАЙН</div>
+      <button data-tab="design" class="nav-btn"><span>◐</span>Стиль</button>
+      <button data-tab="layout" class="nav-btn"><span>▧</span>Сцена</button>
+      <button data-tab="start" class="nav-btn"><span>▸</span>Титульный</button>
+      <button data-tab="final" class="nav-btn"><span>✦</span>Финалы</button>
+      <button data-tab="export" class="nav-btn"><span>↗</span>Экспорт</button>
+    </aside>
+    <section class="inspector" aria-label="Настройки проекта"><div class="inspector-intro"><span class="overline">НАСТРОЙКИ ПРОЕКТА</span><h1 id="panelTitle"></h1><p id="panelHint"></p></div><div id="panelContent" class="panel-content"></div></section>
+    <section class="preview-wrap" aria-label="Предпросмотр">
+      <div class="preview-head"><div class="preview-head-text"><span class="overline"><i></i> ЖИВОЙ ПРЕДПРОСМОТР</span><h2 id="previewName">Детектор лжи</h2></div><div class="preview-actions"><button class="btn" id="resetPreviewBtn" title="Сбросить тест">↺</button><div class="segment"><button id="editModeBtn" class="active">Редактор</button><button id="testBtn">▶ Тест</button></div></div></div>
+      <div class="screen-tabs" id="screenTabs"><button class="active" data-screen="title">Титульный</button><button data-screen="game">Игра</button><button data-screen="question">Задание</button><button data-screen="win">Победа</button><button data-screen="lose">Поражение</button></div>
+      <div id="previewShell" class="preview-shell"><iframe id="preview" title="Живой предпросмотр"></iframe></div>
+      <div class="preview-footer"><span id="previewHint">Предпросмотр не изменяет результаты игры. Выбранные элементы можно передвигать в режиме «Редактор».</span><span class="preview-ratio">1600 × 900 · 16:9</span></div>
+      <div id="validationBanner" class="validation-banner" hidden></div>
+    </section>
+  </main>
+  <footer class="studio-footer">Все права защищены, принадлежат Гальмиз Марии Александровне.<span>Детектор лжи · 2.0</span></footer>
+</div>
+<dialog id="studioDialog" class="studio-dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button class="btn icon" id="closeDialog" aria-label="Закрыть">×</button></div><div id="dialogContent"></div></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>

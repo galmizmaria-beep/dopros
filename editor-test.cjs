@@ -1,0 +1,35 @@
+const { chromium }=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ let p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(process.env.TEST_URL||'http://127.0.0.1:8895/');await p.locator('#panelTitle').waitFor();
+ await p.waitForFunction(()=>document.querySelector('#panelTitle').textContent==='Проект');
+ await p.waitForTimeout(500);
+ const body=await p.evaluate(()=>({w:innerWidth,sw:document.documentElement.scrollWidth,h:innerHeight,sh:document.documentElement.scrollHeight}));assert.equal(body.w,body.sw);assert.equal(body.h,body.sh);
+ const edit=async(tab)=>{await p.locator('[data-tab='+tab+']').click();await p.waitForTimeout(400)};
+ await p.locator('#title').fill('Проверочный проект');await p.locator('#title').blur();
+ assert.equal(await p.evaluate(()=>state.title),'Проверочный проект');
+ await p.locator('#undoBtn').click();assert.notEqual(await p.evaluate(()=>state.title),'Проверочный проект');
+ await p.locator('#redoBtn').click();assert.equal(await p.evaluate(()=>state.title),'Проверочный проект');
+ await edit('design');assert.ok(await p.locator('#font option').count()>=40);
+ await p.locator('#font').selectOption('Caveat');assert.equal(await p.evaluate(()=>state.font),'Caveat');
+ await edit('rules');await p.locator('[data-bind="settings.mode"]').selectOption('case');assert.ok(await p.locator('[data-bind="settings.finalQuestion"]').isVisible());
+ await p.locator('[data-bind="settings.finalQuestion"]').fill('Кто свидетель?');await p.locator('[data-bind="settings.finalQuestion"]').blur();
+ await edit('questions');await p.locator('[data-action="add-question"]').click();await p.locator('[data-action="create-question"][data-value=lie]').click();
+ let i=await p.evaluate(()=>state.questions.length-1);let base='questions.'+i+'.';assert.ok(await p.locator('[data-bind="'+base+'rebuttals"]').isVisible());
+ await p.locator('[data-bind="'+base+'text"]').fill('Действительно ли $\\frac{x}{\\sqrt{y}}$?');
+ await p.locator('[data-bind="'+base+'text"]').blur();assert.ok(await p.locator('#formulaPreview .katex').count()>0);
+ await p.locator('[data-bind="'+base+'rebuttals"]').fill('Вариант 1\nВариант 2');await p.locator('[data-bind="'+base+'rebuttals"]').blur();assert.equal(await p.evaluate(()=>state.questions.at(-1).rebuttals[1]),'Вариант 2');
+ await p.locator('[data-action="duplicate-q"]').click();assert.equal(await p.evaluate(()=>state.questions.at(-1).text),'Действительно ли $\\frac{x}{\\sqrt{y}}$?');
+ await p.locator('[data-action="bulk"]').click();await p.locator('#bulkText').fill('Тест\t1 | 2\t2\tОтвет');await p.locator('[data-action=bulk-apply]').click();
+ assert.equal(await p.evaluate(()=>state.questions.at(-1).text),'Тест');
+ await edit('suspects');await p.locator('[data-action=add-suspect]').click();assert.ok(await p.locator('input[data-bind$=".name"]').count()>=1);
+ await edit('layout');assert.ok(await p.locator('[data-bind="layout.title.x"]').isVisible());
+ await edit('start');assert.ok(await p.locator('[data-media="assets.titleBg"]').count()===1);
+ await edit('final');assert.ok(await p.locator('[data-media="winScreen.bg"]').count()===1);
+ await edit('export');await p.locator('[data-action=validate]').click();assert.ok(await p.locator('#validationBanner').isVisible());
+ await p.waitForTimeout(500);await p.reload();await p.waitForFunction(()=>document.querySelector('#panelTitle').textContent==='Проект');assert.equal(await p.locator('#title').inputValue(),'Проверочный проект');
+ await p.setViewportSize({width:390,height:844});await p.waitForTimeout(500);let w=await p.evaluate(()=>({w:innerWidth,sw:document.documentElement.scrollWidth}));assert.equal(w.sw,w.w);
+ assert.deepEqual(errors,[]);
+ console.log('editor test: tabs, desktop/mobile layout, history, autosave, formula preview, new lie question, clone, import, suspects, font, final backgrounds and validation passed');await b.close()
+})().catch(e=>{console.error(e);process.exit(1)});
