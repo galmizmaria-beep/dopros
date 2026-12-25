@@ -76,22 +76,107 @@ function exportProject(){outputFile(JSON.stringify(state,null,2),'application/js
 async function importProject(file){if(!file||file.size>100*1024*1024)throw new Error('Файл отсутствует или слишком велик');let raw;try{raw=JSON.parse(await file.text())}catch(_){throw new Error('Некорректный JSON. Текущий проект не изменён.')}return normalizeProject(raw)}
 function checkExport(cfg){const errors=validateProject(cfg);if(errors.length){notify('Проверьте проект:\n'+errors.slice(0,6).join('\n'),'error');return false}return true}
 function downloadGame(){if(!checkExport(state))return;outputFile(buildGameHTML(state),'text/html;charset=utf-8',fileTitle()+'.html');notify('Автономная HTML-игра сохранена.')}
-async function optimizeProject(cfg){
- const p=structuredClone(cfg), cache=new Map();
- async function visit(o){
+async function optimizeProject(cfg,adaptive=false){
+ const p=structuredClone(cfg), usages=new Map();
+ // One conversion per distinct image, respecting its largest intended display size.
+ function scan(o,path=[]){
   if(!o||typeof o!=='object')return;
-  for(const key of Object.keys(o)){let v=o[key];if(typeof v==='string'&&v.startsWith('data:image/')){
-    if(cache.has(v)){o[key]=await cache.get(v);continue}
-    const t=(async()=>{try{const raw=atob(v.split(',')[1]||'');if(isAnimated(v,raw))return v;return await compressStatic(v,key==='bg'||key==='titleBg'?1280:950,.82,true)}catch(_){return v}})();
-    cache.set(v,t);o[key]=await t;
-  }else if(v&&typeof v==='object')await visit(v)}
+  for(const key of Object.keys(o)){
+   const v=o[key];
+   if(typeof v==='string'&&v.startsWith('data:image/')){
+    let target=key==='bg'||key==='titleBg'||key==='titleImg'?1280:950;
+    if(adaptive){
+     target=key==='bg'||key==='titleBg'||key==='titleImg'?1120:key==='startBtnImg'?420:path.includes('clue')?256:(path.includes('suspects')||['suspectImg','correctImg','wrongImg','rebuttalImg'].includes(key)||path.includes('winScreen')||path.includes('loseScreen'))?520:800;
+    }
+    const old=usages.get(v);if(old)old.max=Math.max(old.max,target);else usages.set(v,{max:target,refs:[]});
+    usages.get(v).refs.push([o,key]);
+   }else if(v&&typeof v==='object')scan(v,[...path,key]);
+  }
  }
- await visit(p);return p;
+ scan(p);
+ for(const [src,{max,refs}] of usages){
+  let out=src;
+  try{
+   // Preserve GIF/APNG/animated WebP/vector sources byte-for-byte, and avoid re-encoding
+   // already compact assets just to save a few bytes.
+   if(src.length>(adaptive?8000:131072)){
+    const raw=atob(src.split(',')[1]||'');
+    if(!isAnimated(src,raw)){
+     const image=await decodeImage(src);
+     if(Math.max(image.naturalWidth,image.naturalHeight)>max||src.length>524288){
+      const candidate=await compressStatic(src,max,adaptive?.82:.88,true);
+      if(candidate.length<src.length*.88)out=candidate;
+     }
+    }
+   }
+  }catch(_){}
+  for(const [o,key] of refs)o[key]=out;
+ }
+ return p;
 }
-async function prepareCompact(){const snapshot=JSON.stringify(state);if(compactCache?.snapshot===snapshot)return compactCache;const cfg=await optimizeProject(normalizeProject(state));const plain=buildGameHTML(normalizeProject(state)), html=buildGameHTML(cfg);compactCache={snapshot,cfg,html:html.length<plain.length?html:plain,original:plain.length};return compactCache}
+async function prepareCompact(){
+ const snapshot=JSON.stringify(state);
+ if(compactCache?.snapshot===snapshot)return compactCache;
+ const base=normalizeProject(JSON.parse(snapshot)), cfg=await optimizeProject(base);
+ const plain=buildGameHTML(base),light=buildGameHTML(cfg);
+ let selected=light.length<plain.length?cfg:base;
+ let sourceHTML=selected===cfg?light:plain;
+ let packed=await geniallyCompactSnippet(sourceHTML,selected.title);
+ // Packing the unchanged project may sometimes be smaller than re-encoded media.
+ if(selected===cfg){
+  const before=await geniallyCompactSnippet(plain,base.title);
+  if(before.bytes<=packed.bytes){selected=base;sourceHTML=plain;packed=before}
+ }
+ let adapted=false;
+ if(packed.bytes>1200000){
+  // A second pass for exceptionally large snippets only, using the actual size
+  // of each visual on the stage. Re-encode from the original once, never the first pass.
+  const lean=await optimizeProject(base,true), leanHTML=buildGameHTML(lean);
+  const leanPacked=await geniallyCompactSnippet(leanHTML,lean.title);
+  if(leanPacked.bytes<packed.bytes){selected=lean;sourceHTML=leanHTML;packed=leanPacked;adapted=true}
+ }
+ const hostedURL=await geniallyHostedURL(selected);
+ if(snapshot!==JSON.stringify(state))throw Error('Проект изменился во время подготовки. Нажмите кнопку ещё раз.');
+ compactCache={snapshot,cfg:selected,sourceHTML,html:packed.html,plainSnippet:packed.plainSnippet,
+  original:geniallyByteLength(geniallyIframe({html:plain,title:base.title})),bytes:packed.bytes,
+  compressed:packed.compressed,adapted,hostedURL,hostedSnippet:hostedURL?geniallyIframe({url:hostedURL,title:selected.title}):''};
+ return compactCache;
+}
 function sizeText(n){return n>=1048576?(n/1048576).toFixed(2)+' МБ':(n/1024).toFixed(1)+' КБ'}
-async function optimizeGame(){if(!checkExport(state))return;notify('Оптимизация кода…');try{const p=await prepareCompact();notify('Код подготовлен: '+sizeText(p.original)+' → '+sizeText(p.html.length)+'. Исходный проект не изменён. GIF сохранены.');return p.html}catch(e){notify('Не удалось облегчить код: '+e.message,'error')}}
-async function copyGenially(){if(!checkExport(state))return;try{const {html}=await prepareCompact();let ok=false;try{await navigator.clipboard.writeText(html);ok=true}catch(_){const ta=document.createElement('textarea');ta.value=html;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();ok=document.execCommand('copy');ta.remove()}if(!ok){outputFile(html,'text/html;charset=utf-8',fileTitle()+'-Genially.html');notify('Буфер обмена недоступен. Облегчённый код скачан отдельным HTML.','error')}else notify('Код для Genially скопирован ('+sizeText(html.length)+').');return html}catch(e){notify('Ошибка экспорта: '+e.message,'error')}}
+function geniallySizeNotice(p){
+ const diff=p.original>0?Math.max(0,Math.round((1-p.bytes/p.original)*100)):0;
+ return 'Код iframe: '+sizeText(p.original)+' → '+sizeText(p.bytes)+(diff?' (−'+diff+'%)':'')+'. '+(p.compressed?'Код упакован без потери данных. ':'')+(p.adapted?'Для вставки уменьшены только статические картинки с учётом их размеров на экране. ':'')+'GIF сохранены. '+(p.bytes>1048576?'Для крупной игры проверьте, что Genially принял код полностью. ':'');
+}
+async function optimizeGame(){
+ if(!checkExport(state))return;notify('Оптимизация кода…');
+ try{const p=await prepareCompact();notify(geniallySizeNotice(p)+'Готов к копированию. Исходный проект не изменён.');return p.html}
+ catch(e){notify('Не удалось облегчить код: '+e.message,'error')}
+}
+async function writeGeniallyClipboard(html){
+ let ok=false;
+ try{await navigator.clipboard.writeText(html);ok=true}catch(_){
+  const ta=document.createElement('textarea');ta.value=html;ta.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(ta);
+  try{ta.focus();ta.select();ok=document.execCommand('copy')===true}catch(_){ok=false}finally{ta.remove()}
+ }
+ if(!ok){outputFile(html,'text/plain;charset=utf-8',fileTitle()+'-Genially.txt');notify('Буфер обмена недоступен. Код сохранён в TXT: откройте файл, скопируйте всё и вставьте в Genially.','error')}
+ return ok;
+}
+async function copyGenially(){
+ if(!checkExport(state))return;
+ try{const p=await prepareCompact();const ok=await writeGeniallyClipboard(p.html);if(ok)notify('Код iframe для Genially скопирован ('+sizeText(p.bytes)+'). '+(p.bytes>1048576?'Проверьте, что объёмный код вставлен полностью.':'Вставьте его как внешний контент / HTML.'));return p.html}
+ catch(e){notify('Ошибка экспорта: '+e.message,'error')}
+}
+async function copyGeniallyHosted(){
+ if(!checkExport(state))return;
+ try{const p=await prepareCompact();if(!p.hostedSnippet){notify('Проект слишком велик для надёжной ссылки. Используйте автономный код iframe или скачайте HTML.','error');return}
+  const ok=await writeGeniallyClipboard(p.hostedSnippet);if(ok)notify('Код со ссылкой на плеер скопирован. Данные игры находятся только во фрагменте ссылки; больше ничего публиковать не требуется.');return p.hostedSnippet
+ }catch(e){notify('Ошибка экспорта: '+e.message,'error')}
+}
+async function copyGeniallySimple(){
+ if(!checkExport(state))return;
+ try{const p=await prepareCompact();const ok=await writeGeniallyClipboard(p.plainSnippet);if(ok)notify('Несжатый код iframe скопирован ('+sizeText(geniallyByteLength(p.plainSnippet))+').');return p.plainSnippet}
+ catch(e){notify('Ошибка экспорта: '+e.message,'error')}
+}
 async function bootDopros(){
  const draft=await loadDraft();
  const initial=draft||normalizeProject(presetProject('Детектив',structuredClone(defaults)));

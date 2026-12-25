@@ -35,7 +35,7 @@ document.body.style.backgroundColor=rootVars['--game-bg'];
 root.style.backgroundColor=rootVars['--game-bg'];
 const bg=CFG.bg;
 if(safeURI(bg))root.style.setProperty('--backdrop','url("'+safeURI(bg)+'")');
-const dl={hero:{x:3,y:17,w:36,h:45},poly:{x:3,y:64,w:36,h:28},task:{x:41,y:17,w:56,h:75},title:{x:20,y:19,w:60,h:64}};
+const dl={hero:{x:3,y:17,w:36,h:45},poly:{x:3,y:64,w:36,h:28},task:{x:41,y:17,w:56,h:75},title:{x:20,y:19,w:60,h:64},startButton:{x:12,y:64,w:22,h:12}};
 function rect(key){let d=dl[key],v=(CFG.layout||{})[key]||{},x=n(v.x,d.x,0,99),y=n(v.y,d.y,0,99);return{x,y,w:n(v.w,d.w,1,100-x),h:n(v.h,d.h,1,100-y)}}
 function pos(key){let r=rect(key);return 'style="left:'+r.x+'%;top:'+r.y+'%;width:'+r.w+'%;height:'+r.h+'%" data-layout="'+key+'"'}
 const $=s=>root.querySelector(s), $$=s=>Array.from(root.querySelectorAll(s));
@@ -78,7 +78,16 @@ function resetData(){
 function start(){unlockAudio();editing=false;previewMode=false;resetData();if(!qs.length){end(false,X.noQuestions);return}
  if(caseMode()&&pendingGroups.length>1)chooseSuspect();else next();
 }
-function renderStart(){cancel();phase='idle';let titleImage=assets.titleImg||CFG.titleImg||'', cover=assets.titleBg||titleImage, has=!!safeURI(cover);root.className='stage start'+(has?' cover':'');root.innerHTML=(has?img(cover,'','cover-art'):'<div class="scope rings"></div><div class="scope rings secondary-ring"></div>')+'<div class="startcard" '+pos('title')+'>'+(assets.titleBg&&safeURI(titleImage)?img(titleImage,'','title-badge'):'')+'<div class="eyebrow"><span class="dot"></span>'+E(X.investigation)+'</div><h1>'+M(CFG.title||'Детектор лжи')+'</h1><p class="sub">'+M(CFG.subtitle||'')+'</p><div class="start-rule">'+E(X.rules)+'</div><button id="playBtn" class="mainbtn start-button '+(safeURI(assets.startBtnImg)?'image-button':'')+'">'+(safeURI(assets.startBtnImg)?img(assets.startBtnImg,CFG.texts?.start||tr('start')):E(CFG.texts?.start||tr('start','Играть'))+' <span>→</span>')+'</button><small>'+E(lifeLimit?'♥ '+lifeLimit+' · ':'')+E(qs.length||CFG.questions?.length||0)+' '+E(ru?'заданий':'tasks')+'</small></div>';
+function renderStart(){
+ cancel();phase='idle';let titleImage=assets.titleImg||CFG.titleImg||'', cover=assets.titleBg||titleImage, has=!!safeURI(cover);
+ if(CFG.titleMode==='cover'&&has){
+  let name=CFG.texts?.start||tr('start','Играть'),custom=CFG.titleButtonMode!=='hotspot'&&!!safeURI(assets.startBtnImg);
+  root.className='stage start cover full-cover';
+  root.innerHTML=img(cover,'','cover-art')+'<div class="cover-start-area" '+pos('startButton')+'><button type="button" id="playBtn" class="cover-play '+(custom?'custom-cover-play':'baked-cover-play')+'" aria-label="'+E(name)+'">'+(custom?img(assets.startBtnImg,''):'')+'</button></div>';
+ }else{
+  root.className='stage start'+(has?' cover':'');
+  root.innerHTML=(has?img(cover,'','cover-art'):'<div class="scope rings"></div><div class="scope rings secondary-ring"></div>')+'<div class="startcard" '+pos('title')+'>'+(assets.titleBg&&safeURI(titleImage)?img(titleImage,'','title-badge'):'')+'<div class="eyebrow"><span class="dot"></span>'+E(X.investigation)+'</div><h1>'+M(CFG.title||'Детектор лжи')+'</h1><p class="sub">'+M(CFG.subtitle||'')+'</p><div class="start-rule">'+E(X.rules)+'</div><button id="playBtn" class="mainbtn start-button '+(safeURI(assets.startBtnImg)?'image-button':'')+'">'+(safeURI(assets.startBtnImg)?img(assets.startBtnImg,CFG.texts?.start||tr('start')):E(CFG.texts?.start||tr('start','Играть'))+' <span>→</span>')+'</button><small>'+E(lifeLimit?'♥ '+lifeLimit+' · ':'')+E(qs.length||CFG.questions?.length||0)+' '+E(ru?'заданий':'tasks')+'</small></div>';
+ }
  $('#playBtn').onclick=start;enableDrag();if(!CFG.titlePage&&!previewMode)start();
 }
 function header(){

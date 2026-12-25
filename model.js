@@ -31,7 +31,7 @@ const FONTS = Object.freeze({
 });
 const defaults = {
   format: 'dopros-project', version: 2,
-  title:'Детектор лжи', subtitle:'Раскрой правду', lang:'ru', font:'Inter', titlePage:true,
+  title:'Детектор лжи', subtitle:'Раскрой правду', lang:'ru', font:'Inter', titlePage:true, titleMode:'constructor', titleButtonMode:'auto',
   texts:{start:'Играть',replay:'Переиграть'}, sizes:{title:54,question:30,answer:17,radius:18},
   suspect:{name:'',role:''}, bg:'', suspectImg:'',correctImg:'',wrongImg:'',rebuttalImg:'',suspects:[],
   anim:{idle:'breathe',correct:'jump',wrong:'shake'},
@@ -39,7 +39,7 @@ const defaults = {
   loseScreen:{title:'Поражение',text:'Преступник ушел.',img:'',bg:''},
   theme:{titleColor:'#d95cff',question:'#ffffff',answer:'#d8d9ff',button:'#9a43ff',buttonText:'#ffffff',gameBg:'#050713',panel:'#0d1126',panelOpacity:91,accent:'#39dacd',polyGreen:'#31e6a2',polyRed:'#ff4d78',polyNeedle:'#ffffff'},
   assets:{titleImg:'',titleBg:'',startBtnImg:'',polyImg:'',fontData:'',fontName:''},
-  layout:{hero:{x:3,y:17,w:36,h:45},poly:{x:3,y:64,w:36,h:28},task:{x:41,y:17,w:56,h:75},title:{x:20,y:19,w:60,h:64}},
+  layout:{hero:{x:3,y:17,w:36,h:45},poly:{x:3,y:64,w:36,h:28},task:{x:41,y:17,w:56,h:75},title:{x:20,y:19,w:60,h:64},startButton:{x:12,y:64,w:22,h:12}},
   settings:{lives:3,timer:0,interval:1.5,polygraph:true,randomize:false,mode:'classic',retry:false,timerMode:'question',passPercent:60,points:10,hints:0,showHint:false,sound:true,volume:70,culpritId:'',finalQuestion:''},
   questions:[
     {id:1,type:'single',text:'Чему равен $\\sqrt{144}$?',options:['10','11','12','14'],correct:[2],explanation:'$12^2=144$'},
@@ -99,7 +99,7 @@ function normalizeProject(raw){
   const usedQ=new Set(),usedS=new Set();
   const suspects=(Array.isArray(raw.suspects)?raw.suspects:[]).filter(modelObject).map(s=>({id:modelUniqueId(s.id,'suspect',usedS),name:modelString(s.name),role:modelString(s.role),img:modelMedia(s.img),correctImg:modelMedia(s.correctImg),wrongImg:modelMedia(s.wrongImg),rebuttalImg:modelMedia(s.rebuttalImg),reply:modelString(s.reply)}));
   let font=modelOwn(FONTS,raw.font)?raw.font:d.font;
-  const out={format:d.format,version:d.version,title:modelString(raw.title,d.title),subtitle:modelString(raw.subtitle,d.subtitle),lang:modelOwn(LANGS,raw.lang)?raw.lang:d.lang,font,titlePage:modelBool(raw.titlePage,d.titlePage),
+  const out={format:d.format,version:d.version,title:modelString(raw.title,d.title),subtitle:modelString(raw.subtitle,d.subtitle),lang:modelOwn(LANGS,raw.lang)?raw.lang:d.lang,font,titlePage:modelBool(raw.titlePage,d.titlePage),titleMode:modelEnum(raw.titleMode,['constructor','cover'],d.titleMode),titleButtonMode:modelEnum(raw.titleButtonMode,['auto','hotspot'],d.titleButtonMode),
     texts:{start:modelString(texts.start,d.texts.start),replay:modelString(texts.replay,d.texts.replay)},
     sizes:{title:modelNum(sizes.title,d.sizes.title,10,140),question:modelNum(sizes.question,d.sizes.question,8,90),answer:modelNum(sizes.answer,d.sizes.answer,8,64),radius:modelNum(sizes.radius,d.sizes.radius,0,50)},
     suspect:{name:modelString(legacyHero.name),role:modelString(legacyHero.role)},bg:modelMedia(raw.bg),suspectImg:modelMedia(raw.suspectImg||legacyHero.img),correctImg:modelMedia(raw.correctImg),wrongImg:modelMedia(raw.wrongImg),rebuttalImg:modelMedia(raw.rebuttalImg),suspects,

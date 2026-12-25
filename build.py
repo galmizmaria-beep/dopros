@@ -48,12 +48,12 @@ if all((root/n).exists() for n in ('model.js','runtime.js','runtime.css')):
 if (root/'editor-shell.html').exists():
     shell=(root/'editor-shell.html').read_text()
     if '<html' not in shell.lower():
-        shell='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Детектор лжи · Студия учебных игр</title><link rel="stylesheet" href="editor.css?v=2"></head><body>'+shell+'</body></html>'
+        shell='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Детектор лжи · Студия учебных игр</title><link rel="stylesheet" href="editor.css?v=2.1"></head><body>'+shell+'</body></html>'
     # Agent shell may include its own placeholders; if full HTML, use it verbatim except known markers.
-    shell=shell.replace('<!--EDITOR_CSS-->', '<link rel="stylesheet" href="editor.css?v=2">').replace('<!--EDITOR_SCRIPTS-->', '')
-    scripts='\n'.join(f'<script src="{s}?v=2"></script>' for s in ['vendor-math.js','vendor-math-css.js','font-resources.js',*['fonts/'+pkg+'.js' for pkg in families.values()],'game-resources.js','model.js','presets.js','integration.js','editor.js'])
+    shell=shell.replace('<!--EDITOR_CSS-->', '<link rel="stylesheet" href="editor.css?v=2.1">').replace('<!--EDITOR_SCRIPTS-->', '')
+    scripts='\n'.join(f'<script src="{s}?v=2.1"></script>' for s in ['vendor-math.js','vendor-math-css.js','font-resources.js',*['fonts/'+pkg+'.js' for pkg in families.values()],'game-resources.js','model.js','presets.js','genially.js','integration.js','editor.js'])
     # Remove any pre-existing local script tags then add ordered list.
     shell=re.sub(r'<script\s+src="[^"]+"\s*></script>', '',shell)
-    if '<link' not in shell or 'editor.css' not in shell: shell=shell.replace('</head>','<link rel="stylesheet" href="editor.css?v=2"></head>')
+    if '<link' not in shell or 'editor.css' not in shell: shell=shell.replace('</head>','<link rel="stylesheet" href="editor.css?v=2.1"></head>')
     shell=shell.replace('</body>',scripts+'\n</body>')
     (root/'index.html').write_text(shell)
